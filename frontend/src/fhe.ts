@@ -1,6 +1,6 @@
 // Thin wrapper over the Zama relayer SDK: client-side encryption of bid values
 // and the two decryption paths the tender needs (user-scoped and public).
-import { createInstance } from '@zama-fhe/relayer-sdk/web';
+import { createInstance, initSDK } from '@zama-fhe/relayer-sdk/web';
 import type { FhevmInstance } from '@zama-fhe/relayer-sdk/web';
 import { ethers, type Signer } from 'ethers';
 import { FHEVM } from './config';
@@ -9,11 +9,15 @@ let instancePromise: Promise<FhevmInstance> | null = null;
 
 export function getInstance(network: unknown): Promise<FhevmInstance> {
   if (!instancePromise) {
-    instancePromise = createInstance({
-      ...FHEVM,
-      // `network` accepts an EIP-1193 provider (injected wallet) or an RPC URL.
-      network: network as never,
-    });
+    instancePromise = (async () => {
+      // Loads the TFHE and KMS wasm modules; without it the SDK cannot fetch keys.
+      await initSDK();
+      return createInstance({
+        ...FHEVM,
+        // `network` accepts an EIP-1193 provider (injected wallet) or an RPC URL.
+        network: network as never,
+      });
+    })();
   }
   return instancePromise;
 }

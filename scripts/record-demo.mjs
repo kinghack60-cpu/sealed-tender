@@ -5,7 +5,7 @@
 //
 // Writes docs/video/segment-*.webm, then scripts/stitch.sh turns them into docs/demo.mp4.
 
-import { readFileSync, writeFileSync, mkdirSync, rmSync } from 'node:fs';
+import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { spawn } from 'node:child_process';
 import { ethers } from 'ethers';
 import { chromium } from 'playwright';
@@ -16,9 +16,7 @@ const OUT = new URL('../docs/video/', import.meta.url).pathname;
 const KEYS = new URL('../demo-keys.json', import.meta.url).pathname;
 
 mkdirSync(OUT, { recursive: true });
-for (const f of ['segment-1.webm', 'segment-2.webm', 'segment-3.webm', 'segment-4.webm', 'segment-5.webm']) {
-  rmSync(OUT + f, { force: true });
-}
+// Segments are only removed by hand, so a partial run can be resumed with ONLY=…
 
 const provider = new ethers.JsonRpcProvider(RPC, 97);
 const buyer = new ethers.Wallet(deployerKey(), provider);
@@ -46,6 +44,25 @@ const actors = {
 
 const APP = process.env.APP_URL || 'http://127.0.0.1:4173/';
 
+// Each participant needs a little tBNB for gas; top up only when short.
+for (const [name, actor] of Object.entries(actors)) {
+  if (name === 'buyer') continue;
+  const bal = await provider.getBalance(actor.addr);
+  if (bal < ethers.parseEther('0.002')) {
+    await (await buyer.sendTransaction({ to: actor.addr, value: ethers.parseEther('0.004') })).wait();
+    console.log(`funded ${name}`);
+  }
+}
+const STATE = new URL('../demo-state.json', import.meta.url).pathname;
+const ONLY = process.env.ONLY ? process.env.ONLY.split(',') : null;
+const want = (n) => !ONLY || ONLY.includes(String(n));
+let state = {};
+try {
+  state = JSON.parse(readFileSync(STATE, 'utf8'));
+} catch {
+  state = {};
+}
+
 /* ------------------------------------------------------------------ plumbing */
 
 const server = spawn('npx', ['vite', 'preview', '--port', '4173'], {
@@ -67,6 +84,11 @@ async function scene(name, fn) {
   const video = page.video();
   try {
     await fn(page);
+  } catch (e) {
+    const ui = await page.evaluate(() => document.getElementById('log')?.textContent || '').catch(() => '');
+    const status = await page.evaluate(() => document.getElementById('s-status')?.textContent || '').catch(() => '');
+    console.log(`[${name}] failed. status="${status}" log="${ui.slice(-600)}"`);
+    throw e;
   } finally {
     await ctx.close();
     const path = OUT + `${name}.webm`;
@@ -98,7 +120,8 @@ async function signIn(page, actor) {
   await page.fill('#pk', actor.pk);
   await page.click('#pk-btn');
   await page.waitForSelector('#wallet-chip:not(.hidden)', { timeout: 60_000 });
-  await page.waitForTimeout(1500);
+  await waitLog(page, 'Encryption ready', 90_000);
+  await page.waitForTimeout(800);
 }
 
 async function waitLog(page, needle, timeout = 180_000) {
@@ -112,8 +135,8 @@ async function waitLog(page, needle, timeout = 180_000) {
 /* --------------------------------------------------------------------- scenes */
 
 // 1. buyer opens the tender and seals a budget
-let tenderAddr = '';
-await scene('segment-1', async (page) => {
+let tenderAddr = state.tenderAddr || '';
+if (want(1)) await scene('segment-1', async (page) => {
   await page.goto(APP, { waitUntil: 'networkidle' });
   await caption(page, 'Three vendors. One contract. Nobody sees anybody\u2019s price.');
   await page.click('#connect-btn');
@@ -122,7 +145,7 @@ await scene('segment-1', async (page) => {
   await caption(page, 'Buyer: seal a budget cap. It is encrypted in the browser, before it is sent.');
 
   await page.fill('#t-title', 'Server refresh, Q1');
-  const dl = new Date(Date.now() + 3 * 60 * 1000);
+  const dl = new Date(Date.now() + 420 * 1000);
   const pad = (n) => String(n).padStart(2, '0');
   await page.fill(
     '#t-deadline',
@@ -136,6 +159,7 @@ await scene('segment-1', async (page) => {
   await page.waitForTimeout(1800);
   tenderAddr = (await page.textContent('#footer-tender')) || '';
   if (!ethers.isAddress(tenderAddr)) throw new Error('no tender address on screen');
+  writeFileSync(STATE, JSON.stringify({ tenderAddr }, null, 2));
   console.log('tender', tenderAddr);
 });
 
@@ -149,6 +173,7 @@ const bids = [
 ];
 
 for (const [name, who, amount, cap] of bids) {
+  if (!want(name.replace('segment-', ''))) continue;
   await scene(name, async (page) => {
     await page.goto(link, { waitUntil: 'networkidle' });
     await page.click('#connect-btn');
@@ -159,6 +184,7 @@ for (const [name, who, amount, cap] of bids) {
     await page.click('#bid-btn');
     await waitLog(page, 'Bid submitted', 240_000);
     await page.waitForTimeout(1500);
+    if (who !== 'supplierA') return;
     await caption(page, 'Only the bidder can decrypt their own bid.');
     await page.click('#mybid-btn');
     await page.waitForFunction(
@@ -170,25 +196,29 @@ for (const [name, who, amount, cap] of bids) {
 }
 
 // 5. buyer finalizes, reveals, and opens the book to an auditor
-await scene('segment-5', async (page) => {
+if (want(5)) await scene('segment-5', async (page) => {
   await page.goto(link, { waitUntil: 'networkidle' });
   await page.click('#connect-btn');
   await page.waitForSelector('#localkey:not(.hidden)', { timeout: 15_000 });
   await signIn(page, actors.buyer);
 
-  await caption(page, 'Waiting for the deadline. The contract already knows the lowest bid.');
-  await page.waitForFunction(
-    () => (document.getElementById('s-status')?.textContent || '').includes('awaiting'),
-    { timeout: 420_000 },
-  );
-  await page.waitForTimeout(3000);
-
-  await page.click('#finalize-btn');
-  await waitLog(page, 'Tender finalized', 180_000);
+  const alreadyFinal = ((await page.textContent('#s-status')) || '').includes('Finalized');
+  if (!alreadyFinal) {
+    await caption(page, 'Waiting for the deadline. The contract already knows the lowest bid.');
+    await page.waitForFunction(
+      () => (document.getElementById('s-status')?.textContent || '').includes('awaiting'),
+      null,
+      { timeout: 420_000 },
+    );
+    await page.waitForTimeout(3000);
+    await page.click('#finalize-btn');
+    await waitLog(page, 'Tender finalized', 180_000);
+  }
   await caption(page, 'The winner index is public. The price is readable by the buyer only.');
   await page.click('#reveal-btn');
   await page.waitForFunction(
     () => /Winner/.test(document.getElementById('reveal-out')?.textContent || ''),
+    null,
     { timeout: 180_000 },
   );
   await page.waitForTimeout(3500);
@@ -201,7 +231,7 @@ await scene('segment-5', async (page) => {
 });
 
 // 6. auditor view
-await scene('segment-6', async (page) => {
+if (want(6)) await scene('segment-6', async (page) => {
   await page.goto(link, { waitUntil: 'networkidle' });
   await page.click('#connect-btn');
   await page.waitForSelector('#localkey:not(.hidden)', { timeout: 15_000 });
@@ -210,6 +240,7 @@ await scene('segment-6', async (page) => {
   await page.click('#audit-reveal-btn');
   await page.waitForFunction(
     () => (document.getElementById('audit-out')?.textContent || '').includes('cUSDT'),
+    null,
     { timeout: 180_000 },
   );
   await page.waitForTimeout(4000);
@@ -217,4 +248,5 @@ await scene('segment-6', async (page) => {
 
 await browser.close();
 server.kill('SIGTERM');
+if (!tenderAddr) throw new Error('no tender address available for later scenes');
 console.log('tender address:', tenderAddr);

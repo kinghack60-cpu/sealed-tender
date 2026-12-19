@@ -6,3 +6,8 @@ cache
 types
 deployer.txt
 .env
+docs/video
+frontend/shot.mjs
+frontend/enc-check.mjs
+demo-state.json
+demo-keys.json

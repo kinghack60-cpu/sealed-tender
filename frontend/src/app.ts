@@ -17,6 +17,15 @@ type Meta = {
 let signer: ethers.Signer | null = null;
 let address = '';
 let instance: Awaited<ReturnType<typeof getInstance>> | null = null;
+let instancePromise: Promise<Awaited<ReturnType<typeof getInstance>>> | null = null;
+
+/** Wait for the relayer client; actions can be clicked before it finishes booting. */
+async function ensureInstance() {
+  if (instance) return instance;
+  if (!instancePromise) throw new Error('Connect a wallet first.');
+  instance = await instancePromise;
+  return instance;
+}
 let tender: ethers.Contract | null = null;
 let tenderAddr = '';
 let meta: Meta = { buyer: '', title: '', deadline: 0n, finalized: false, count: 0 };
@@ -103,7 +112,9 @@ async function onConnected(network: unknown) {
   $('wallet-chip').classList.remove('hidden');
   $('connect-btn').textContent = 'Connected';
   log(`Wallet ${shortAddr(address)} on ${CHAIN.name}`, 'ok');
-  instance = await getInstance(network);
+  instancePromise = getInstance(network);
+  instance = await instancePromise;
+  log('Encryption ready.', 'ok');
   await loadTender(tenderAddr || new URLSearchParams(location.search).get('tender') || localStorage.getItem(STORAGE_KEY) || '');
 }
 
@@ -203,7 +214,8 @@ async function createTender() {
     const value = BigInt(budgetRaw.replace(/[^0-9]/g, ''));
     if (value <= 0n) throw new Error('Budget must be a positive whole number.');
     log('Encrypting the budget in this browser…');
-    const enc = await encryptU64(instance!, addr, address, value);
+    const inst = await ensureInstance();
+    const enc = await encryptU64(inst, addr, address, value);
     log(`Ciphertext handle ${shortHandle(enc.handle)} produced locally`, 'ok');
     const c = new ethers.Contract(addr, abi, signer);
     const t = await c.sealBudget(enc.handle, enc.inputProof);
@@ -220,7 +232,8 @@ async function submitBid() {
   const value = BigInt(raw.replace(/[^0-9]/g, ''));
   if (value <= 0n) throw new Error('Enter a bid amount.');
   log('Encrypting your bid in this browser…');
-  const enc = await encryptU64(instance!, tenderAddr, address, value);
+  const inst = await ensureInstance();
+  const enc = await encryptU64(inst, tenderAddr, address, value);
   log(`Ciphertext handle ${shortHandle(enc.handle)} produced locally`, 'ok');
   const t = await tender.submitBid(enc.handle, enc.inputProof);
   log('Submitting sealed bid…');
@@ -244,14 +257,15 @@ async function revealWinner() {
   const out = $('reveal-out');
   out.textContent = 'Asking the KMS for the public winner index…';
   const idxHandle: string = await tender.winnerIndex();
-  const clear = await decryptPublic(instance!, [idxHandle]);
+  const inst = await ensureInstance();
+  const clear = await decryptPublic(inst, [idxHandle]);
   const idx = Number(clear[idxHandle] as bigint);
   const winner: string = await tender.bidderAt(idx);
 
   const priceHandle: string = await tender.winningBid();
   let price = 'not readable by you';
   try {
-    const d = await decryptAsUser(instance!, signer!, tenderAddr, [priceHandle]);
+    const d = await decryptAsUser(inst, signer!, tenderAddr, [priceHandle]);
     price = `${(d[priceHandle] as bigint).toString()} cUSDT`;
   } catch {
     /* not the buyer, or not granted */
@@ -261,7 +275,7 @@ async function revealWinner() {
   const budgetHandle: string = await tender.withinBudget();
   if (!/^0x0{64}$/.test(budgetHandle) && budgetHandle !== '0x') {
     try {
-      const d = await decryptAsUser(instance!, signer!, tenderAddr, [budgetHandle]);
+      const d = await decryptAsUser(inst, signer!, tenderAddr, [budgetHandle]);
       const inside = d[budgetHandle] as boolean;
       budgetLine = inside ? ' Inside the sealed budget.' : ' Over the sealed budget.';
     } catch {
@@ -281,7 +295,8 @@ async function revealMyBid() {
     return;
   }
   $('mybid-out').textContent = 'Decrypting your bid…';
-  const d = await decryptAsUser(instance!, signer!, tenderAddr, [handle]);
+  const inst = await ensureInstance();
+  const d = await decryptAsUser(inst, signer!, tenderAddr, [handle]);
   $('mybid-out').textContent = `${(d[handle] as bigint).toString()} cUSDT`;
   log('Your bid decrypted for your wallet only.', 'ok');
 }
@@ -308,7 +323,8 @@ async function revealAll() {
     handles.push(h);
     rows.push(bidder);
   }
-  const d = await decryptAsUser(instance!, signer!, tenderAddr, handles);
+  const inst = await ensureInstance();
+  const d = await decryptAsUser(inst, signer!, tenderAddr, handles);
   out.innerHTML = `<ul>${rows
     .map((b, i) => `<li>#${i} ${shortAddr(b)} → ${(d[handles[i]] as bigint).toString()} cUSDT</li>`)
     .join('')}</ul>`;
