@@ -9,6 +9,7 @@ import { readFileSync, writeFileSync, mkdirSync, rmSync } from 'node:fs';
 import { spawn } from 'node:child_process';
 import { ethers } from 'ethers';
 import { chromium } from 'playwright';
+import { deployerKey } from './lib-keys.mjs';
 
 const RPC = 'https://bsc-testnet.bnbchain.org';
 const OUT = new URL('../docs/video/', import.meta.url).pathname;
@@ -20,8 +21,7 @@ for (const f of ['segment-1.webm', 'segment-2.webm', 'segment-3.webm', 'segment-
 }
 
 const provider = new ethers.JsonRpcProvider(RPC, 97);
-const deployerPk = readFileSync(new URL('../deployer.txt', import.meta.url), 'utf8').trim();
-const buyer = new ethers.Wallet(deployerPk.startsWith('0x') ? deployerPk : `0x${deployerPk}`, provider);
+const buyer = new ethers.Wallet(deployerKey(), provider);
 
 let keys;
 try {

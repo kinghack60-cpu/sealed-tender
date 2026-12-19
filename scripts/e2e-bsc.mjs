@@ -6,6 +6,7 @@
 // Prints a PASS/FAIL line per claim. Requires a funded deployer key (tBNB).
 
 import { readFileSync } from 'node:fs';
+import { deployerKey } from './lib-keys.mjs';
 import { ethers } from 'ethers';
 import { createInstance } from '@zama-fhe/relayer-sdk/node';
 
@@ -28,8 +29,7 @@ const abi = artifact.abi;
 const bytecode = artifact.bytecode;
 
 const provider = new ethers.JsonRpcProvider(RPC, 97);
-const pk = process.env.PK;
-if (!pk) throw new Error('Set PK to a funded BSC testnet private key.');
+const pk = process.env.PK || deployerKey();
 
 const buyer = new ethers.Wallet(pk, provider);
 const supplierA = ethers.Wallet.createRandom().connect(provider);
