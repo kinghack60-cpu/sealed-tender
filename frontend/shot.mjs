@@ -1,0 +1,13 @@
+import { chromium } from 'playwright';
+const url = process.argv[2] || 'http://127.0.0.1:4173/';
+const out = process.argv[3] || '/tmp/shot.png';
+const b = await chromium.launch();
+const p = await b.newPage({ viewport: { width: 1280, height: 900 }, deviceScaleFactor: 2 });
+const errs = [];
+p.on('console', m => { if (m.type() === 'error') errs.push(m.text()); });
+p.on('pageerror', e => errs.push('pageerror: ' + e.message));
+await p.goto(url, { waitUntil: 'networkidle' });
+await p.waitForTimeout(1000);
+await p.screenshot({ path: out, fullPage: true });
+console.log(JSON.stringify({ out, errors: errs.slice(0, 5), title: await p.title() }));
+await b.close();
