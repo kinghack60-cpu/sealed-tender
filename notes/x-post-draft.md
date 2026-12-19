@@ -1,23 +1,22 @@
-# X post draft (NOT PUBLISHED, needs Mohammed's approval and his X account)
+# X post for Mohammed to paste from his phone (NOT POSTED)
 
-Single post, under 280 characters, plus an optional reply with the links.
+Account: @m_alsayd. Post it from the phone; do not let anything automated post it.
 
-## Post
+## The post (266 characters as X counts it, limit 280)
 
-Procurement onchain leaks every quote: rivals see each other's prices, the buyer sees
-everyone's floor. SealedTender fixes that with Zama FHEVM on BNB Chain. Suppliers encrypt
-their price in the browser, the contract ranks bids on ciphertext, losing prices stay
-sealed forever.
+Procurement leaks every quote: rivals see each other's prices, the buyer sees everyone's
+floor. SealedTender fixes it with Zama FHEVM on BNB Chain. Prices are encrypted in the
+browser, ranked on ciphertext, and losing bids stay sealed forever.
+https://kinghack60-cpu.github.io/sealed-tender/
 
-## Reply with links
+## Optional reply under it
 
-Contract + app + tests: <repo link>
-Live on BSC testnet: <app link>
+Code and tests: https://github.com/kinghack60-cpu/sealed-tender
+Live tender used in the demo: https://testnet.bscscan.com/address/0xB2463CFAf5C592906F8F29BE64527898c75f5275
 Built for the BNB Chain Privacy Hackathon, Zama track.
 
-## Notes
+## Before it goes out
 
-- Check the character count before sending.
-- "Losing prices stay sealed forever" is true of this build; the buyer can grant a named
-  auditor access after the fact, which the post does not mention. If Mohammed wants that
-  surfaced, add: "the buyer can open the book to a named auditor."
+- The app link only works once Pages has finished its first build, so check it loads first.
+- "Losing bids stay sealed forever" is accurate for this build; the buyer can open them to a
+  named auditor afterwards, which the post does not claim.
