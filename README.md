@@ -96,6 +96,23 @@ Connect an injected wallet on BSC testnet, or paste a testnet private key in the
 key" field for a local demo. The tender address is kept in the URL (`?tender=0x…`), so a
 supplier link is just the tender link.
 
+## Live app
+
+The app is published straight from this repository: `npm run build` in `frontend/` writes the
+static site to `docs/`, and GitHub Pages serves that folder from `main`. Relative asset paths
+and a `.nojekyll` file are part of the build, so it works under a project subpath without any
+hosting account.
+
+## Demo video
+
+`docs/demo.mp4` is a screen recording of the real app: a buyer opens a tender with a sealed
+budget, three suppliers bid encrypted prices, the tender is finalized, the buyer reads the
+winning price, and a granted auditor opens the whole book. Every action in it is a live
+transaction on BSC testnet.
+
+It is produced by `scripts/record-demo.mjs` (Playwright drives the app, one browser context
+per participant) and `scripts/stitch.sh` (ffmpeg joins the segments).
+
 ## End-to-end check on testnet
 
 `scripts/e2e-bsc.mjs` runs the whole flow against the live relayer and prints one PASS/FAIL
@@ -104,6 +121,18 @@ buyer-only winning price, a refused rival decryption, the budget bit, and the au
 
 ```
 PK=0x… node scripts/e2e-bsc.mjs
+```
+
+## Repository layout
+
+```
+contracts/SealedTender.sol   the tender contract
+test/SealedTender.ts         Hardhat suite against the FHEVM mock
+frontend/                    Vite + TypeScript app (builds into docs/)
+docs/                        the published app and the demo video
+scripts/e2e-bsc.mjs          live end-to-end proof on BSC testnet
+scripts/record-demo.mjs      records the demo video
+notes/                       drafts that are not part of the app
 ```
 
 ## Network

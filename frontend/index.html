@@ -28,6 +28,11 @@
           finds the lowest bid by comparing ciphertexts, so no losing price is ever revealed. Not to
           the buyer, not to rivals, not to the node operators.
         </p>
+        <div class="pillars">
+          <div><strong>Encrypted at the source</strong><span>Bids are sealed in the supplier's browser. The chain only ever holds a handle.</span></div>
+          <div><strong>Ranked on ciphertext</strong><span>The contract compares sealed prices with FHE and never decrypts a losing bid.</span></div>
+          <div><strong>Auditable, not public</strong><span>The buyer can open the book to a named auditor after the fact.</span></div>
+        </div>
       </section>
 
       <div id="localkey" class="localkey hidden">
@@ -53,7 +58,8 @@
       </section>
 
       <section class="card hidden" id="tender-card">
-        <h2><span class="step">2</span> Tender <span id="tender-addr" class="mono addr"></span></h2>
+        <h2><span class="step">2</span> Tender <span id="tender-addr" class="mono addr"></span>
+          <button id="copy-link" class="btn btn-ghost btn-small">Copy supplier link</button></h2>
         <div class="stats">
           <div><span class="k">Title</span><span class="v" id="s-title">—</span></div>
           <div><span class="k">Buyer</span><span class="v mono" id="s-buyer">—</span></div>

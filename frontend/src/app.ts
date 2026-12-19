@@ -121,6 +121,9 @@ async function loadTender(addr: string) {
   $('chain-card').classList.remove('hidden');
   $('tender-addr').innerHTML = `<a href="${EXPLORER_ADDR(tenderAddr)}" target="_blank" rel="noreferrer">${shortAddr(tenderAddr)}</a>`;
   $('footer-tender').textContent = tenderAddr;
+  const url = new URL(location.href);
+  url.searchParams.set('tender', tenderAddr);
+  history.replaceState(null, '', url.toString());
   await refresh();
 }
 
@@ -354,12 +357,31 @@ function init() {
   $('audit-btn').addEventListener('click', () =>
     busy($('audit-btn') as HTMLButtonElement, grantAuditor),
   );
+  $('copy-link').addEventListener('click', async () => {
+    if (!tenderAddr) return;
+    const link = new URL(location.href);
+    link.searchParams.set('tender', tenderAddr);
+    try {
+      await navigator.clipboard.writeText(link.toString());
+      ($('copy-link') as HTMLButtonElement).textContent = 'Copied';
+      setTimeout(() => (($('copy-link') as HTMLButtonElement).textContent = 'Copy supplier link'), 1600);
+    } catch {
+      log(link.toString(), 'ok');
+    }
+  });
+
   $('audit-reveal-btn').addEventListener('click', () =>
     busy($('audit-reveal-btn') as HTMLButtonElement, revealAll),
   );
 
   const pre = new URLSearchParams(location.search).get('tender');
   if (pre) void loadTender(pre);
+
+  // Keep the tender state fresh: the deadline passing is the only thing that
+  // changes without a transaction, and suppliers need to see it.
+  setInterval(() => {
+    if (tender) void refresh().catch(() => {});
+  }, 15_000);
 }
 
 init();

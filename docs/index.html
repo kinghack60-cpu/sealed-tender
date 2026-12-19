@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>SealedTender — confidential procurement on BNB Chain</title>
+    <meta
+      name="description"
+      content="Sealed-bid procurement where every bid stays encrypted onchain. Built with Zama FHEVM on BNB Chain."
+    />
+    <script type="module" crossorigin src="./assets/index-BlTTTaxn.js"></script>
+    <link rel="stylesheet" crossorigin href="./assets/index-Bfuq7iWg.css">
+  </head>
+  <body>
+    <header class="topbar">
+      <div class="brand"><span class="mark">◈</span> SealedTender</div>
+      <div class="topbar-right">
+        <span class="badge">BNB Chain Testnet</span>
+        <span id="wallet-chip" class="chip hidden"></span>
+        <button id="connect-btn" class="btn btn-primary">Connect wallet</button>
+      </div>
+    </header>
+
+    <main>
+      <section class="hero">
+        <h1>Sealed bids, compared on ciphertext.</h1>
+        <p>
+          Suppliers encrypt their price in the browser before it ever touches the chain. The contract
+          finds the lowest bid by comparing ciphertexts, so no losing price is ever revealed. Not to
+          the buyer, not to rivals, not to the node operators.
+        </p>
+        <div class="pillars">
+          <div><strong>Encrypted at the source</strong><span>Bids are sealed in the supplier's browser. The chain only ever holds a handle.</span></div>
+          <div><strong>Ranked on ciphertext</strong><span>The contract compares sealed prices with FHE and never decrypts a losing bid.</span></div>
+          <div><strong>Auditable, not public</strong><span>The buyer can open the book to a named auditor after the fact.</span></div>
+        </div>
+      </section>
+
+      <div id="localkey" class="localkey hidden">
+        <input id="pk" type="password" placeholder="Test private key (0x…)" autocomplete="off" />
+        <button id="pk-btn" class="btn">Use test key</button>
+        <span class="hint">Testnet only. Held in memory for this tab.</span>
+      </div>
+
+      <div id="log" class="log hidden"></div>
+
+      <section class="card" id="create-card">
+        <h2><span class="step">1</span> Open a tender</h2>
+        <div class="grid3">
+          <label>Title <input id="t-title" placeholder="Server refresh, Q1" /></label>
+          <label>Bidding closes <input id="t-deadline" type="datetime-local" /></label>
+          <label>Budget cap (cUSDT, optional) <input id="t-budget" inputmode="numeric" placeholder="10000" /></label>
+        </div>
+        <button id="create-btn" class="btn btn-primary">Deploy tender &amp; seal budget</button>
+        <p class="hint">
+          The budget is encrypted in this browser. The chain stores a 32-byte ciphertext handle, not the
+          number.
+        </p>
+      </section>
+
+      <section class="card hidden" id="tender-card">
+        <h2><span class="step">2</span> Tender <span id="tender-addr" class="mono addr"></span>
+          <button id="copy-link" class="btn btn-ghost btn-small">Copy supplier link</button></h2>
+        <div class="stats">
+          <div><span class="k">Title</span><span class="v" id="s-title">—</span></div>
+          <div><span class="k">Buyer</span><span class="v mono" id="s-buyer">—</span></div>
+          <div><span class="k">Closes</span><span class="v" id="s-deadline">—</span></div>
+          <div><span class="k">Sealed bids</span><span class="v" id="s-bids">0</span></div>
+          <div><span class="k">Status</span><span class="v" id="s-status">—</span></div>
+        </div>
+
+        <div class="actions">
+          <div class="action-block" id="supplier-block">
+            <h3>Supplier</h3>
+            <div class="row">
+              <input id="bid-amount" inputmode="numeric" placeholder="Your price (cUSDT)" />
+              <button id="bid-btn" class="btn">Seal &amp; submit bid</button>
+            </div>
+            <div class="row">
+              <button id="mybid-btn" class="btn btn-ghost">Reveal my bid</button>
+              <span id="mybid-out" class="out mono"></span>
+            </div>
+            <p class="hint">Only you can decrypt your own bid. The buyer cannot, unless you win.</p>
+          </div>
+
+          <div class="action-block" id="buyer-block">
+            <h3>Buyer</h3>
+            <div class="row">
+              <button id="finalize-btn" class="btn">Finalize tender</button>
+            </div>
+            <div class="row">
+              <button id="reveal-btn" class="btn btn-ghost">Reveal winner</button>
+              <span id="reveal-out" class="out"></span>
+            </div>
+            <div class="row">
+              <input id="auditor-addr" placeholder="Auditor address 0x…" />
+              <button id="audit-btn" class="btn btn-ghost">Grant auditor</button>
+            </div>
+          </div>
+
+          <div class="action-block" id="auditor-block">
+            <h3>Auditor</h3>
+            <div class="row">
+              <button id="audit-reveal-btn" class="btn btn-ghost">Reveal every bid</button>
+            </div>
+            <div id="audit-out" class="out"></div>
+            <p class="hint">The buyer can open the losing bids to a named auditor after the fact. Nobody else, ever.</p>
+          </div>
+        </div>
+      </section>
+
+      <section class="card hidden" id="chain-card">
+        <h2><span class="step">3</span> What the chain sees</h2>
+        <table class="chain-table">
+          <thead>
+            <tr><th>#</th><th>Bidder</th><th>Bid ciphertext (euint64 handle)</th></tr>
+          </thead>
+          <tbody id="chain-rows"></tbody>
+        </table>
+        <p class="hint">
+          Every row is a bytes32 handle into the FHE coprocessor. Asking the KMS to decrypt one without an
+          access-control grant is refused.
+        </p>
+      </section>
+    </main>
+
+    <footer>
+      <span>SealedTender · Zama FHEVM on BNB Chain · testnet build</span>
+      <span id="footer-tender" class="mono"></span>
+    </footer>
+
+  </body>
+</html>

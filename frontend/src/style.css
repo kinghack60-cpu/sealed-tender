@@ -151,3 +151,10 @@ footer {
 }
 
 .hidden { display: none !important; }
+
+.pillars { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin-top: 22px; }
+@media (max-width: 760px) { .pillars { grid-template-columns: 1fr; } }
+.pillars > div { border-left: 2px solid rgba(240, 185, 11, 0.45); padding-left: 12px; }
+.pillars strong { display: block; font-size: 13.5px; margin-bottom: 3px; }
+.pillars span { color: var(--muted); font-size: 13px; }
+.btn-small { padding: 5px 10px; font-size: 12px; margin-left: auto; }
